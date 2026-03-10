@@ -51,8 +51,8 @@ function DraftField({
 }) {
   return (
     <div>
-      <label className={cn("text-xs font-medium mb-1.5 flex items-center gap-1 block", missing ? "text-red-400" : "text-muted-foreground")}>
-        {Icon && <Icon className="w-3 h-3" />}
+      <label className={cn("text-xs font-medium mb-1.5 flex items-center gap-1.5", missing ? "text-red-400" : "text-muted-foreground")}>
+        {Icon && <Icon className="w-3 h-3 text-[#00D4D4]/70 shrink-0" />}
         {label}
         {required && <span className="text-red-400">*</span>}
         {missing && <AlertTriangle className="w-3 h-3 text-red-400 ml-auto" />}
