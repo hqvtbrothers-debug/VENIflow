@@ -1,0 +1,201 @@
+# PROMPT ENGINEERING MANUAL
+
+## Logistics Operations Intelligence Platform
+
+Version: 1.0
+Purpose: Guidelines and prompt templates for effective AI-assisted development.
+
+---
+
+# 1. GENERAL PRINCIPLES
+
+AI models perform best when given:
+
+* structured context
+* clear task definition
+* explicit constraints
+* desired output format
+
+Avoid vague prompts. Always provide system context first.
+
+---
+
+# 2. CONTEXT PROVISION
+
+Before asking the AI for help with development tasks, provide a short summary of the project context or paste the **System Master Spec**.
+
+Example:
+
+"Use the following project context for all responses. This system is a modular logistics operations platform designed for trucking companies, integrating order automation, driver communication, CMR processing, fleet management, and analytics."
+
+---
+
+# 3. TASK-SPECIFIC PROMPTS
+
+### Database Design
+
+Prompt template:
+
+"Based on the project context, design a PostgreSQL schema for the following module: [module name]. Include table definitions, primary keys, relationships, and indexes."
+
+---
+
+### API Development
+
+Prompt template:
+
+"Using the existing project architecture, generate REST API endpoints for the [module name] module. Provide endpoint paths, request/response JSON structures, and validation rules."
+
+---
+
+### Backend Implementation
+
+Prompt template:
+
+"Write backend service code for the following feature: [feature]. Assume Node.js with Express and PostgreSQL. Include error handling and comments explaining the logic."
+
+---
+
+### Frontend UI
+
+Prompt template:
+
+"Design a React interface for the dispatcher dashboard module. Include component hierarchy, UI layout description, and example code."
+
+---
+
+### AI Integration
+
+Prompt template:
+
+"Describe how an AI service can be integrated into the driver communication module to interpret driver messages and map them to system actions."
+
+---
+
+# 4. OUTPUT STRUCTURE CONTROL
+
+Always ask the AI to respond in a structured format.
+
+Examples:
+
+* markdown tables
+* JSON schemas
+* step-by-step workflow lists
+* diagrams described in text
+
+This reduces ambiguity.
+
+---
+
+# 5. AVOIDING HALLUCINATIONS
+
+Strategies:
+
+Provide precise context
+Request sources when external data is involved
+Limit tasks to one module at a time
+Ask AI to state assumptions explicitly
+
+Example prompt addition:
+
+"If any assumption is required, clearly label it as an assumption."
+
+---
+
+# 6. ITERATIVE DEVELOPMENT
+
+Do not attempt to generate large systems in one prompt.
+
+Preferred process:
+
+Define module
+Generate architecture
+Design database schema
+Create API endpoints
+Implement service code
+Design UI components
+
+Each step verified before moving forward.
+
+---
+
+# 7. VALIDATION PROMPTS
+
+Use AI to review its own outputs.
+
+Example prompt:
+
+"Review the previously generated database schema. Identify potential normalization issues or missing relationships."
+
+---
+
+# 8. WORKFLOW EXAMPLES
+
+Example: building the Order Processing module.
+
+Step 1: define schema
+Step 2: create API endpoints
+Step 3: implement backend logic
+Step 4: create dispatcher UI
+Step 5: test order creation workflow
+
+---
+
+# 9. CONTEXT REFRESH
+
+When AI token limits are reached or conversation becomes long, start a new session.
+
+Paste:
+
+Project Context
+AI Development Blueprint
+System Master Spec
+
+Then continue tasks.
+
+This ensures the AI has consistent understanding.
+
+---
+
+# 10. VERSION CONTROL
+
+Store prompts and AI outputs in version-controlled documentation.
+
+Recommended structure:
+
+/docs/context
+/docs/prompts
+/docs/architecture
+/docs/api
+
+Update documents as system evolves.
+
+---
+
+# 11. SECURITY AND DATA PRIVACY
+
+Never include real sensitive company data in prompts.
+
+Use anonymized examples when testing workflows.
+
+---
+
+# 12. LONG-TERM AI ASSISTANCE STRATEGY
+
+AI will be used for:
+
+architecture design
+code generation
+documentation
+testing suggestions
+data analysis ideas
+
+Human developer remains responsible for:
+
+final validation
+security review
+production deployment
+
+---
+
+END OF PROMPT ENGINEERING MANUAL
