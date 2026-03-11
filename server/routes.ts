@@ -8,6 +8,7 @@ import pg from "pg";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { extractOrderFromEmail } from "./ai";
+import { processEmailWebhook } from "./services/emailProcessing";
 import { z } from "zod";
 
 const PgSession = connectPgSimple(session);
@@ -413,6 +414,93 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const { entityId } = req.query;
       const events = await storage.getOrderEvents(req.session.companyId!, entityId as string);
       res.json(events);
+    } catch (err) {
+      res.status(500).json({ error: "Chyba" });
+    }
+  });
+
+  // --- EMAIL INTAKE WEBHOOK ---
+  const webhookPayloadSchema = z.object({
+    from: z.string().optional().default(""),
+    to: z.string().min(1, "Missing 'to' field"),
+    subject: z.string().optional().default(""),
+    text: z.string().optional(),
+    html: z.string().optional(),
+    attachments: z.array(z.string()).optional(),
+  });
+
+  app.post("/api/email-intake/webhook", async (req, res) => {
+    try {
+      const parsed = webhookPayloadSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid payload", details: parsed.error.flatten() });
+      }
+      const { from, to, subject, text, html, attachments } = parsed.data;
+
+      const tokenMatch = to.match(/objednavky\+([a-z0-9]+)@/i);
+      if (!tokenMatch) return res.status(400).json({ error: "Invalid intake address format" });
+
+      const token = tokenMatch[1];
+      const company = await storage.getCompanyByIntakeToken(token);
+      if (!company) return res.status(404).json({ error: "Unknown intake token" });
+
+      const emailMessage = await storage.createEmailMessage({
+        companyId: company.id,
+        fromEmail: from || null,
+        toEmail: to,
+        subject: subject || null,
+        bodyText: text || null,
+        bodyHtml: html || null,
+        status: "failed",
+        receivedAt: new Date(),
+        rawPayloadRef: null,
+      });
+
+      processEmailWebhook(emailMessage.id, {
+        from: from || "",
+        to,
+        subject: subject || "",
+        text,
+        html,
+        attachments,
+      }).catch(err => console.error("Async email processing error:", err));
+
+      res.status(202).json({ ok: true, emailMessageId: emailMessage.id });
+    } catch (err) {
+      console.error("Webhook error:", err);
+      res.status(500).json({ error: "Webhook processing failed" });
+    }
+  });
+
+  // --- EMAIL MESSAGES ROUTES ---
+  app.get("/api/email-messages", requireAuth, async (req, res) => {
+    try {
+      const messages = await storage.getEmailMessages(req.session.companyId!, true);
+      res.json(messages);
+    } catch (err) {
+      res.status(500).json({ error: "Chyba při načítání email zpráv" });
+    }
+  });
+
+  app.get("/api/email-messages/:id", requireAuth, async (req, res) => {
+    try {
+      const detail = await storage.getEmailMessageDetail(req.params.id, req.session.companyId!);
+      if (!detail) return res.status(404).json({ error: "Nenalezeno" });
+      res.json(detail);
+    } catch (err) {
+      res.status(500).json({ error: "Chyba" });
+    }
+  });
+
+  // --- EMAIL INTAKE SETTINGS ---
+  app.get("/api/settings/email-intake", requireAuth, async (req, res) => {
+    try {
+      const company = await storage.getCompany(req.session.companyId!);
+      if (!company) return res.status(404).json({ error: "Firma nenalezena" });
+      const intakeAddress = company.emailIntakeToken
+        ? `objednavky+${company.emailIntakeToken}@veniflow.app`
+        : null;
+      res.json({ intakeAddress, token: company.emailIntakeToken });
     } catch (err) {
       res.status(500).json({ error: "Chyba" });
     }

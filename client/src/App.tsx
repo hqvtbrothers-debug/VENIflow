@@ -12,6 +12,8 @@ import InboxPage from "@/pages/InboxPage";
 import ReviewPage from "@/pages/ReviewPage";
 import OrdersPage from "@/pages/OrdersPage";
 import ExportPage from "@/pages/ExportPage";
+import EmailBoxPage from "@/pages/EmailBoxPage";
+import SettingsPage from "@/pages/SettingsPage";
 import NotFound from "@/pages/not-found";
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -54,6 +56,8 @@ function Router() {
       <Route path="/inbox/:id/review" component={() => <ProtectedLayout><ReviewPage /></ProtectedLayout>} />
       <Route path="/orders" component={() => <ProtectedLayout><OrdersPage /></ProtectedLayout>} />
       <Route path="/export" component={() => <ProtectedLayout><ExportPage /></ProtectedLayout>} />
+      <Route path="/email-box" component={() => <ProtectedLayout><EmailBoxPage /></ProtectedLayout>} />
+      <Route path="/settings" component={() => <ProtectedLayout><SettingsPage /></ProtectedLayout>} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -2,14 +2,19 @@ import { db } from "./db";
 import { eq, desc, and, ilike, or, count } from "drizzle-orm";
 import {
   companies, users, inboxItems, orderDrafts, transportOrders, orderEvents,
+  emailMessages, emailOrders, emailOrderItems,
   type Company, type InsertCompany,
   type User, type InsertUser,
   type InboxItem, type InsertInboxItem,
   type OrderDraft, type InsertOrderDraft,
   type TransportOrder, type InsertTransportOrder,
   type OrderEvent, type InsertOrderEvent,
+  type EmailMessage, type InsertEmailMessage,
+  type EmailOrder, type InsertEmailOrder,
+  type EmailOrderItem, type InsertEmailOrderItem,
 } from "@shared/schema";
 import { sql } from "drizzle-orm";
+import crypto from "crypto";
 
 export interface IStorage {
   // Companies
@@ -51,6 +56,18 @@ export interface IStorage {
   getOrderEvents(companyId: string, entityId?: string): Promise<OrderEvent[]>;
   createOrderEvent(data: InsertOrderEvent): Promise<OrderEvent>;
 
+  // Email Intake
+  getCompanyByIntakeToken(token: string): Promise<Company | undefined>;
+  createEmailMessage(data: InsertEmailMessage): Promise<EmailMessage>;
+  getEmailMessageById(id: string): Promise<EmailMessage | undefined>;
+  getEmailMessages(companyId: string, onlyOrders?: boolean): Promise<(EmailMessage & { order?: EmailOrder; itemCount: number })[]>;
+  getEmailMessageDetail(id: string, companyId: string): Promise<(EmailMessage & { order?: EmailOrder & { items?: EmailOrderItem[] } }) | undefined>;
+  updateEmailMessageStatus(id: string, status: EmailMessage["status"]): Promise<void>;
+  updateEmailMessageClassification(id: string, data: { isOrder: number; classificationReason: string }): Promise<void>;
+  createEmailOrder(data: InsertEmailOrder): Promise<EmailOrder>;
+  createEmailOrderItem(data: InsertEmailOrderItem): Promise<EmailOrderItem>;
+  getEmailOrderItems(orderId: string): Promise<EmailOrderItem[]>;
+
   // Seed
   seedDemoData(): Promise<void>;
 }
@@ -67,7 +84,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createCompany(data: InsertCompany) {
-    const [c] = await db.insert(companies).values(data).returning();
+    const [c] = await db.insert(companies).values({
+      ...data,
+      emailIntakeToken: data.emailIntakeToken || crypto.randomBytes(12).toString("hex"),
+    }).returning();
     return c;
   }
 
@@ -306,6 +326,76 @@ export class DatabaseStorage implements IStorage {
     return event;
   }
 
+  async getCompanyByIntakeToken(token: string) {
+    const [c] = await db.select().from(companies).where(eq(companies.emailIntakeToken, token));
+    return c;
+  }
+
+  async createEmailMessage(data: InsertEmailMessage) {
+    const [msg] = await db.insert(emailMessages).values(data).returning();
+    return msg;
+  }
+
+  async getEmailMessageById(id: string) {
+    const [msg] = await db.select().from(emailMessages).where(eq(emailMessages.id, id));
+    return msg;
+  }
+
+  async getEmailMessages(companyId: string, onlyOrders = true) {
+    const conditions = [eq(emailMessages.companyId, companyId)];
+    if (onlyOrders) {
+      conditions.push(eq(emailMessages.isOrder, 1));
+    }
+    const msgs = await db.select().from(emailMessages)
+      .where(and(...conditions))
+      .orderBy(desc(emailMessages.receivedAt));
+
+    const results = await Promise.all(msgs.map(async (msg) => {
+      const [order] = await db.select().from(emailOrders).where(eq(emailOrders.emailMessageId, msg.id));
+      let itemCount = 0;
+      if (order) {
+        const [countResult] = await db.select({ cnt: count() }).from(emailOrderItems).where(eq(emailOrderItems.orderId, order.id));
+        itemCount = Number(countResult.cnt);
+      }
+      return { ...msg, order: order || undefined, itemCount };
+    }));
+    return results;
+  }
+
+  async getEmailMessageDetail(id: string, companyId: string) {
+    const [msg] = await db.select().from(emailMessages)
+      .where(and(eq(emailMessages.id, id), eq(emailMessages.companyId, companyId)));
+    if (!msg) return undefined;
+
+    const [order] = await db.select().from(emailOrders).where(eq(emailOrders.emailMessageId, msg.id));
+    if (!order) return { ...msg, order: undefined };
+
+    const items = await db.select().from(emailOrderItems).where(eq(emailOrderItems.orderId, order.id));
+    return { ...msg, order: { ...order, items } };
+  }
+
+  async updateEmailMessageStatus(id: string, status: EmailMessage["status"]) {
+    await db.update(emailMessages).set({ status }).where(eq(emailMessages.id, id));
+  }
+
+  async updateEmailMessageClassification(id: string, data: { isOrder: number; classificationReason: string }) {
+    await db.update(emailMessages).set(data).where(eq(emailMessages.id, id));
+  }
+
+  async createEmailOrder(data: InsertEmailOrder) {
+    const [order] = await db.insert(emailOrders).values(data).returning();
+    return order;
+  }
+
+  async createEmailOrderItem(data: InsertEmailOrderItem) {
+    const [item] = await db.insert(emailOrderItems).values(data).returning();
+    return item;
+  }
+
+  async getEmailOrderItems(orderId: string) {
+    return db.select().from(emailOrderItems).where(eq(emailOrderItems.orderId, orderId));
+  }
+
   async seedDemoData() {
     const existing = await db.select().from(companies).where(eq(companies.slug, "translog-demo"));
     if (existing.length > 0) return;
@@ -316,6 +406,7 @@ export class DatabaseStorage implements IStorage {
       name: "TransLog s.r.o.",
       slug: "translog-demo",
       plan: "professional",
+      emailIntakeToken: crypto.randomBytes(12).toString("hex"),
     }).returning();
 
     const hash = await bcrypt.default.hash("demo1234", 10);

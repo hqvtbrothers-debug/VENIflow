@@ -52,6 +52,8 @@ Pages:
 - `ReviewPage` — Edit AI-extracted draft data, see confidence score
 - `OrdersPage` — View approved transport orders with detail slide-out
 - `ExportPage` — Export orders as JSON files
+- `EmailBoxPage` — Orders received via email webhook (Email Box)
+- `SettingsPage` — Email intake address settings and forwarding instructions
 
 The `AuthGuard` component wraps protected routes and redirects unauthenticated users to `/login`.
 
@@ -85,15 +87,31 @@ Key tables in `shared/schema.ts`:
 | `order_drafts` | AI-extracted draft orders linked to inbox items (review_status enum) |
 | `transport_orders` | Approved transport orders (order_status, export_status enums) |
 | `order_events` | Audit log of all state transitions |
+| `email_messages` | Incoming emails via webhook (status: processed/ignored/failed, isOrder flag) |
+| `email_orders` | AI-extracted order data from email messages |
+| `email_order_items` | Line items for email orders |
 | `conversations` / `messages` | Chat feature schema (Replit integration) |
 
 All records include `companyId` for tenant isolation — every query filters by company.
 
-Enums used: `processing_status`, `review_status`, `order_status`, `export_status`, `user_role`
+Enums used: `processing_status`, `review_status`, `order_status`, `export_status`, `user_role`, `email_message_status`
+
+Companies table includes `emailIntakeToken` (unique) for identifying tenants via intake email addresses (`objednavky+{token}@veniflow.app`).
 
 ### AI Integration
 
 `server/ai.ts` uses **Google Gemini** (via `@google/genai`) to parse transport emails. The system prompt is in Czech and instructs the model to extract structured logistics data. Returns a confidence score (0–1) and lists any missing required fields or warnings. This is used by the `/api/inbox/:id/parse` endpoint.
+
+**Email Intake AI Services** (`server/services/`):
+- `emailClassification.ts` — Classifies incoming emails as order/non-order using Gemini
+- `orderExtraction.ts` — Extracts structured order data (order number, customer, items, amounts) from order emails
+- `emailProcessing.ts` — Orchestrates the full pipeline: classification → extraction → storage
+
+**Email Intake API Endpoints**:
+- `POST /api/email-intake/webhook` — Public webhook for incoming emails (no auth, identifies tenant by token in `to` address)
+- `GET /api/email-messages` — List order emails for authenticated tenant
+- `GET /api/email-messages/:id` — Email detail with order + items
+- `GET /api/settings/email-intake` — Returns tenant's intake email address
 
 ### Build System
 

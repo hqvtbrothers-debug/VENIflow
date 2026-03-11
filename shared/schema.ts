@@ -23,11 +23,16 @@ export const userRoleEnum = pgEnum("user_role", [
   "dispatcher", "manager", "admin"
 ]);
 
+export const emailMessageStatusEnum = pgEnum("email_message_status", [
+  "processed", "ignored", "failed"
+]);
+
 export const companies = pgTable("companies", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   plan: text("plan").notNull().default("starter"),
+  emailIntakeToken: varchar("email_intake_token").unique(),
   createdAt: timestamp("created_at").notNull().default(sql`now()`),
 });
 
@@ -112,12 +117,52 @@ export const orderEvents = pgTable("order_events", {
   createdAt: timestamp("created_at").notNull().default(sql`now()`),
 });
 
+export const emailMessages = pgTable("email_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull().references(() => companies.id),
+  fromEmail: text("from_email"),
+  toEmail: text("to_email"),
+  subject: text("subject"),
+  bodyText: text("body_text"),
+  bodyHtml: text("body_html"),
+  isOrder: integer("is_order"),
+  classificationReason: text("classification_reason"),
+  status: emailMessageStatusEnum("status").notNull().default("processed"),
+  rawPayloadRef: text("raw_payload_ref"),
+  receivedAt: timestamp("received_at").notNull().default(sql`now()`),
+  createdAt: timestamp("created_at").notNull().default(sql`now()`),
+});
+
+export const emailOrders = pgTable("email_orders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull().references(() => companies.id),
+  emailMessageId: varchar("email_message_id").notNull().references(() => emailMessages.id),
+  orderNumber: text("order_number"),
+  customerName: text("customer_name"),
+  customerEmail: text("customer_email"),
+  totalAmount: numeric("total_amount", { precision: 12, scale: 2 }),
+  currency: text("currency").default("EUR"),
+  createdAt: timestamp("created_at").notNull().default(sql`now()`),
+});
+
+export const emailOrderItems = pgTable("email_order_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull().references(() => emailOrders.id),
+  name: text("name").notNull(),
+  quantity: integer("quantity").notNull().default(1),
+  unitPrice: numeric("unit_price", { precision: 10, scale: 2 }),
+  totalPrice: numeric("total_price", { precision: 10, scale: 2 }),
+});
+
 export const insertCompanySchema = createInsertSchema(companies).omit({ id: true, createdAt: true });
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertInboxItemSchema = createInsertSchema(inboxItems).omit({ id: true, createdAt: true });
 export const insertOrderDraftSchema = createInsertSchema(orderDrafts).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertTransportOrderSchema = createInsertSchema(transportOrders).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOrderEventSchema = createInsertSchema(orderEvents).omit({ id: true, createdAt: true });
+export const insertEmailMessageSchema = createInsertSchema(emailMessages).omit({ id: true, createdAt: true });
+export const insertEmailOrderSchema = createInsertSchema(emailOrders).omit({ id: true, createdAt: true });
+export const insertEmailOrderItemSchema = createInsertSchema(emailOrderItems).omit({ id: true });
 
 export type Company = typeof companies.$inferSelect;
 export type InsertCompany = z.infer<typeof insertCompanySchema>;
@@ -131,5 +176,11 @@ export type TransportOrder = typeof transportOrders.$inferSelect;
 export type InsertTransportOrder = z.infer<typeof insertTransportOrderSchema>;
 export type OrderEvent = typeof orderEvents.$inferSelect;
 export type InsertOrderEvent = z.infer<typeof insertOrderEventSchema>;
+export type EmailMessage = typeof emailMessages.$inferSelect;
+export type InsertEmailMessage = z.infer<typeof insertEmailMessageSchema>;
+export type EmailOrder = typeof emailOrders.$inferSelect;
+export type InsertEmailOrder = z.infer<typeof insertEmailOrderSchema>;
+export type EmailOrderItem = typeof emailOrderItems.$inferSelect;
+export type InsertEmailOrderItem = z.infer<typeof insertEmailOrderItemSchema>;
 
 export { conversations, messages } from "./models/chat";

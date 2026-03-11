@@ -16,6 +16,8 @@ import {
   Building2,
   User,
   Bell,
+  MailOpen,
+  Settings,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -89,6 +91,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     { icon: Inbox, label: "Inbox", href: "/inbox", badge: pendingCount },
     { icon: ClipboardList, label: "Objednávky", href: "/orders" },
     { icon: Download, label: "Export", href: "/export" },
+    { icon: MailOpen, label: "Email Box", href: "/email-box" },
+    { icon: Settings, label: "Nastavení", href: "/settings" },
   ];
 
   const pageTitle: Record<string, string> = {
@@ -97,6 +101,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     "/inbox": "Email Inbox",
     "/orders": "Objednávky",
     "/export": "Export",
+    "/email-box": "Email Box",
+    "/settings": "Nastavení",
   };
 
   const currentTitle = Object.entries(pageTitle).find(([path]) =>

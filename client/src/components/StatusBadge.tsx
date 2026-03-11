@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 type StatusType =
   | "new_inbox" | "parsing" | "needs_review" | "ready_for_approval" | "error"
   | "pending" | "approved" | "rejected"
-  | "exported" | "cancelled" | "failed";
+  | "exported" | "cancelled" | "failed"
+  | "processed" | "ignored";
 
 const statusConfig: Record<StatusType, { label: string; className: string; dot?: string }> = {
   new_inbox: { label: "Nový", className: "bg-gray-500/10 text-gray-400 border-gray-500/20", dot: "bg-gray-400" },
@@ -17,6 +18,8 @@ const statusConfig: Record<StatusType, { label: string; className: string; dot?:
   exported: { label: "Exportováno", className: "bg-[#00D4D4]/10 text-[#00D4D4] border-[#00D4D4]/20 glow-cyan-sm", dot: "bg-[#00D4D4]" },
   cancelled: { label: "Zrušeno", className: "bg-gray-500/10 text-gray-400 border-gray-500/20", dot: "bg-gray-400" },
   failed: { label: "Selhalo", className: "bg-red-500/10 text-red-400 border-red-500/20", dot: "bg-red-400" },
+  processed: { label: "Zpracováno", className: "bg-green-500/10 text-green-400 border-green-500/20", dot: "bg-green-400" },
+  ignored: { label: "Ignorováno", className: "bg-gray-500/10 text-gray-400 border-gray-500/20", dot: "bg-gray-400" },
 };
 
 export function StatusBadge({ status, size = "sm" }: { status: string; size?: "sm" | "md" }) {
