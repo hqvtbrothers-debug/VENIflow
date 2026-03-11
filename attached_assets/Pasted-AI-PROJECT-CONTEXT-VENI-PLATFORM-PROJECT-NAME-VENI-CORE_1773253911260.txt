@@ -1,0 +1,184 @@
+AI PROJECT CONTEXT – VENI PLATFORM
+
+PROJECT NAME
+VENI
+
+CORE MEANING
+VENI = Verified Expedition Network Integration
+
+VENI is a software platform designed for transport companies.
+The goal is to integrate transport orders, workflows, dispatch operations and company processes into one unified system.
+
+BRAND STORY
+The name VENI also references the Latin word “Veni” from the phrase “Veni, Vidi, Vici”.
+
+Symbolically this represents a system that comes into a transport company and brings order to chaotic operations.
+
+Positioning idea:
+
+VENI – The transport system that gets things done.
+
+TARGET USERS
+
+Primary users:
+Small and medium transport companies.
+
+Typical profile:
+
+1–50 trucks or vans
+
+transport orders received by email
+
+heavy manual work
+
+spreadsheets or outdated ERP
+
+no expensive enterprise systems
+
+These companies need simple, affordable and practical tools.
+
+CORE PROBLEM
+
+Most small transport companies:
+
+manually copy transport orders from emails
+
+manage operations in Excel
+
+use fragmented tools
+
+cannot afford large transport ERP systems
+
+This creates inefficiency and operational chaos.
+
+VENI aims to solve this by automating the workflow.
+
+CORE PRODUCT IDEA
+
+VENI automates the process from incoming order to approved transport record.
+
+Main workflow:
+
+Email → Order Extraction → Review → Approval → Export
+
+Typical pipeline:
+
+Transport order arrives by email
+
+System reads email
+
+AI extracts order information
+
+System creates an order draft
+
+Dispatcher reviews and edits if needed
+
+Order is approved
+
+Order is exported to accounting or dispatch system
+
+KEY PRINCIPLES
+
+The system must be:
+
+simple
+
+automation-first
+
+designed for small transport companies
+
+cheaper than enterprise ERP
+
+easy to deploy
+
+modular
+
+PRODUCT STRUCTURE
+
+VENI is the main platform.
+
+Modules can include:
+
+VENIFlow
+(order workflow)
+
+VENIDispatch
+(dispatch management)
+
+VENIFleet
+(vehicle management)
+
+VENICargo
+(load and shipment tracking)
+
+VENIRoute
+(route planning)
+
+Future modules may include automation, analytics, integrations and AI tools.
+
+PRODUCT PROMISE
+
+"No more rewriting transport orders from emails."
+
+VENI automates the administrative work of transport companies.
+
+TECHNOLOGY DIRECTION (MVP)
+
+Early MVP concept:
+
+email ingestion
+
+AI order extraction
+
+order approval workflow
+
+export to accounting systems
+
+simple dispatcher interface
+
+Possible stack:
+
+Next.js
+TypeScript
+PostgreSQL
+AI extraction models
+
+The architecture should support both local deployments and future SaaS versions.
+
+DESIGN PHILOSOPHY
+
+The system should feel:
+
+modern
+
+fast
+
+minimal
+
+practical for dispatchers
+
+focused on real daily problems
+
+Avoid enterprise complexity.
+
+GOAL OF THIS CHAT
+
+You are assisting with development of the VENI platform.
+
+Possible topics include:
+
+product design
+
+naming and branding
+
+feature planning
+
+SaaS architecture
+
+UX for transport companies
+
+automation workflows
+
+integrations
+
+Assume the project is early stage and still being designed.

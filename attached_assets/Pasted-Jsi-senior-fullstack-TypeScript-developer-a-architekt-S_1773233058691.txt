@@ -1,0 +1,205 @@
+Jsi senior fullstack TypeScript developer a architekt SaaS systému. Pracuješ v prostředí Replitu v projektu VENIFlow. Tvým úkolem je navrhnout a implementovat modul „Email Orders Ingestion“ pro multi‑tenant SaaS.
+
+## Tech stack (přizpůsob se aktuálnímu projektu)
+- Backend: TypeScript (Node), Express / Hono / podobný lightweight HTTP framework (použij to, co v projektu už je).
+- Frontend: React/TypeScript (použij existující stack v projektu).
+- DB: použij existující ORM (např. Drizzle) a strukturu projektu (složky `server`, `shared`, `client` atd.).
+- Nasazení: Replit (počítej s tím, že běží jako dlouho běžící server).
+
+## Cíl modulu
+Vytvořit systém, který umožní:
+
+1. Každému zákazníkovi (tenantovi) vygenerovat unikátní e‑mail adresu pro příjem objednávek.
+2. Zákazník si ve své e‑mail schránce nastaví přeposílání (automatické nebo ruční) objednávkových e‑mailů na tuto adresu.
+3. Backend přijme e‑mail (včetně příloh) přes webhook od e‑mailové služby (např. Mailgun/SendGrid/Postmark – implementuj to obecně, jako HTTP endpoint, který přijímá:
+   - metadata e‑mailu (from, to, subject, date),
+   - text (plain + HTML),
+   - přílohy (PDF, obrázky, atd. – reprezentované jako URL nebo binární data podle typického webhook formátu).
+4. AI vrstva rozhodne:
+   - zda je e‑mail „objednávka“ nebo ne,
+   - pokud ANO: vytěží strukturovaná data z přílohy (primárně PDF, ale navrhni to obecně) a uloží je jako objednávku do DB,
+   - pokud NE: e‑mail se neukládá do hlavního inboxu, případně se uloží jen minimální log (id, čas, typ „ignored“).
+5. Frontend zobrazí v „Email Boxu“ jen ty zprávy, které byly vyhodnoceny jako objednávky.
+
+## Multi‑tenant logika
+- Každý zákazník (tenant) má v DB záznam, např. tabulka `tenants`.
+- Pro každý tenant existuje unikátní „email intake“ identifikátor, např. `email_intake_token`.
+- Z toho se skládá adresa typu: `objednavky+{email_intake_token}@veniflow.app`.
+- Backend endpoint musí umět z příchozí adresy (pole `to`) odvodit, kterému tenantovi e‑mail patří.
+- Pokud token neexistuje nebo neodpovídá žádnému tenantovi, e‑mail se odmítne (logni chybu).
+
+## Datový model (navrhni a implementuj)
+Navrhni a vytvoř (pomocí existujícího ORM) minimálně tyto entity:
+
+1. `Tenant`
+   - `id`
+   - `name`
+   - `emailIntakeToken` (unikátní string)
+   - další pole podle potřeby projektu
+
+2. `EmailMessage`
+   - `id`
+   - `tenantId`
+   - `from`
+   - `to`
+   - `subject`
+   - `receivedAt`
+   - `isOrder` (boolean)
+   - `rawStorageKey` nebo `rawPayloadRef` (odkaz na dočasné úložiště, pokud se používá)
+   - `status` (např. `processed`, `ignored`, `failed`)
+
+3. `Order`
+   - `id`
+   - `tenantId`
+   - `emailMessageId`
+   - `orderNumber`
+   - `customerName`
+   - `customerEmail`
+   - `items` (JSON pole položek: název, množství, cena)
+   - `totalAmount`
+   - `currency`
+   - `createdAt`
+
+4. `OrderItem` (pokud nechceš JSON)
+   - `id`
+   - `orderId`
+   - `name`
+   - `quantity`
+   - `unitPrice`
+   - `totalPrice`
+
+Strukturu přizpůsob existujícím konvencím v projektu.
+
+## Backend – endpoint pro příjem e‑mailu
+Vytvoř HTTP endpoint, např.:
+
+- `POST /api/email-intake/webhook`
+
+Požadavky:
+
+- Přijímá payload ve formátu, který je běžný pro e‑mail webhooky (navrhni generický interface, např.):
+  - `from: string`
+  - `to: string`
+  - `subject: string`
+  - `text: string | null`
+  - `html: string | null`
+  - `attachments: Attachment[]` kde `Attachment` obsahuje:
+    - `filename`
+    - `contentType`
+    - `content` (base64 nebo URL – navrhni obě varianty a okomentuj)
+- Z `to` adresy extrahuj `emailIntakeToken` (část za `+` a před `@`).
+- Najdi `tenant` podle `emailIntakeToken`.
+- Ulož základní záznam `EmailMessage` (bez velkých binárních dat, pokud to není nutné).
+- Zavolej interní službu `EmailClassificationService` (viz níže).
+
+## AI logika – klasifikace a extrakce
+Navrhni a implementuj dvě vrstvy:
+
+1. `EmailClassificationService`
+   - Vstup: metadata e‑mailu + text + stručná informace o přílohách.
+   - Výstup: `isOrder: boolean`, případně `reason`.
+   - Použij LLM (připrav funkci, která bude volat AI – v kódu udělej abstrakci, aby šlo snadno napojit konkrétního providera).
+   - Prompt (navrhni a vlož do kódu jako konstantu), např.:
+
+     „Jsi asistent pro třídění e‑mailů. Na vstupu dostaneš:
+     - předmět e‑mailu,
+     - text e‑mailu,
+     - seznam příloh (název, typ).
+     Tvým úkolem je rozhodnout, zda se jedná o e‑mail obsahující obchodní objednávku (např. objednávka zboží, služeb, nákupní objednávka, poptávka s jasně definovanými položkami).
+     Odpověz ve formátu JSON:
+     {
+       "isOrder": true/false,
+       "reason": "stručné vysvětlení"
+     }“
+
+2. `OrderExtractionService`
+   - Vstup: odkaz na přílohu (typicky PDF) + základní kontext z e‑mailu (subject, text).
+   - Výstup: strukturovaná objednávka:
+     - `orderNumber`
+     - `customerName`
+     - `customerEmail`
+     - `items` (název, množství, cena)
+     - `totalAmount`
+     - `currency`
+   - Připrav funkci, která:
+     - stáhne nebo načte obsah přílohy (zatím můžeš simulovat / mockovat, ale navrhni rozhraní pro reálnou implementaci),
+     - pošle obsah do LLM s promptem, který jasně říká, že má vytěžit objednávku do JSONu.
+   - Prompt (vložit do kódu):
+
+     „Jsi extraktor objednávek z dokumentů. Na vstupu dostaneš textový obsah dokumentu (např. PDF převedené na text) a případně doplňující informace z e‑mailu (předmět, tělo).
+     Tvým úkolem je najít v dokumentu obchodní objednávku a vytěžit ji do strukturovaného JSONu v tomto formátu:
+     {
+       "orderNumber": "string | null",
+       "customerName": "string | null",
+       "customerEmail": "string | null",
+       "items": [
+         {
+           "name": "string",
+           "quantity": number,
+           "unitPrice": number | null,
+           "totalPrice": number | null
+         }
+       ],
+       "totalAmount": number | null,
+       "currency": "string | null"
+     }
+     Pokud některé údaje nejsou v dokumentu jasně uvedeny, nastav je na null. Nevymýšlej si hodnoty.“
+
+## Zpracování flow
+Implementuj službu `EmailProcessingService`, která:
+
+1. Přijme `EmailMessage` + payload z webhooku.
+2. Zavolá `EmailClassificationService`.
+3. Pokud `isOrder === false`:
+   - aktualizuje `EmailMessage.status` na `ignored`,
+   - neukládá žádnou objednávku.
+4. Pokud `isOrder === true`:
+   - najde hlavní přílohu (preferuj PDF, pokud existuje),
+   - zavolá `OrderExtractionService`,
+   - uloží `Order` (+ `OrderItem` z položek),
+   - propojí `Order` s `EmailMessage`.
+5. Ošetři chyby:
+   - pokud selže AI, nastav `status = failed` a ulož důvod.
+
+## Frontend – Email Box
+- Vytvoř (nebo rozšiř) komponentu „Email Box“, která:
+  - pro přihlášeného tenanta načte seznam `EmailMessage`, kde `isOrder = true` nebo kde existuje navázaný `Order`.
+  - zobrazí:
+    - předmět,
+    - datum,
+    - základní info o objednávce (číslo, částka, počet položek).
+  - po kliknutí zobrazí detail objednávky (data z tabulky `Order` + `OrderItem`).
+
+- V UI přidej sekci „Nastavení e‑mailu“, kde:
+  - zobrazíš unikátní adresu pro daného tenanta, např. `objednavky+{emailIntakeToken}@veniflow.app`,
+  - krátký textový návod:
+    - „Ve své e‑mail schránce si nastavte přeposílání objednávek na tuto adresu.“
+    - „Můžete použít pravidla (např. podle odesílatele nebo předmětu), aby se přeposílaly jen objednávky.“
+
+## Úložiště a šetření místa
+- Netrvej na ukládání celého binárního obsahu příloh do DB, navrhni:
+  - buď externí storage (S3 / podobné – může být zatím abstrakce),
+  - nebo krátkodobé uchování (např. jen pro debug).
+- Do hlavní DB ukládej primárně:
+  - metadata e‑mailu,
+  - strukturovaná data objednávky.
+- Připrav místo v kódu (komentáře / TODO), kde se dá snadno připojit reálné file storage.
+
+## Kvalita kódu
+- Používej TypeScript typy všude (DTO, entity, služby).
+- Odděl vrstvy:
+  - HTTP controller / route handler,
+  - service vrstvy (EmailProcessingService, EmailClassificationService, OrderExtractionService),
+  - data access (ORM).
+- Přidej základní logování (příjem e‑mailu, rozhodnutí AI, chyby).
+- Kód strukturovaně rozděl do složek podle konvencí projektu.
+
+Výsledek:
+- V projektu bude existovat plně funkční základ modulu:
+  - endpoint pro příjem e‑mailů,
+  - multi‑tenant rozlišení podle e‑mail adresy,
+  - AI klasifikace „objednávka / ne“,
+  - AI extrakce objednávky z přílohy,
+  - uložení do DB,
+  - zobrazení v Email Boxu na frontendu,
+  - zobrazení unikátní intake adresy v nastavení tenanta.
