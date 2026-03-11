@@ -1,7 +1,14 @@
 import { storage } from "../storage";
 import { classifyEmail } from "./emailClassification";
 import { extractOrderData } from "./orderExtraction";
+import { extractTextFromAttachment } from "./attachmentExtraction";
 import type { EmailMessage } from "@shared/schema";
+
+export interface WebhookAttachment {
+  filename: string;
+  contentType: string;
+  content: string;
+}
 
 export interface WebhookPayload {
   from: string;
@@ -9,20 +16,23 @@ export interface WebhookPayload {
   subject: string;
   text?: string;
   html?: string;
-  attachments?: string[];
+  attachments?: WebhookAttachment[];
 }
 
 export async function processEmailWebhook(
   emailMessageId: string,
-  payload: WebhookPayload
+  payload: WebhookPayload,
+  inboxItemId?: string
 ): Promise<void> {
   try {
     const bodyText = payload.text || payload.html || "";
 
+    const attachmentFilenames = payload.attachments?.map(a => a.filename) || [];
+
     const classification = await classifyEmail({
       subject: payload.subject || "",
       bodyText,
-      attachments: payload.attachments,
+      attachments: attachmentFilenames,
     });
 
     await storage.updateEmailMessageClassification(emailMessageId, {
@@ -35,10 +45,34 @@ export async function processEmailWebhook(
       return;
     }
 
+    const targetInboxItemId = inboxItemId || emailMessageId;
+    const attachmentTexts: string[] = [];
+
+    if (payload.attachments && payload.attachments.length > 0) {
+      for (const att of payload.attachments) {
+        const rawBuffer = Buffer.from(att.content, "base64");
+        const extractedText = await extractTextFromAttachment(att.contentType, rawBuffer);
+
+        await storage.createOrderAttachment({
+          inboxItemId: targetInboxItemId,
+          filename: att.filename,
+          contentType: att.contentType,
+          sizeBytes: rawBuffer.length,
+          content: extractedText,
+          rawBase64: att.content,
+        });
+
+        if (extractedText) {
+          attachmentTexts.push(extractedText);
+        }
+      }
+    }
+
     const extracted = await extractOrderData({
       subject: payload.subject || "",
       fromEmail: payload.from || "",
       bodyText,
+      attachmentTexts: attachmentTexts.length > 0 ? attachmentTexts : undefined,
     });
 
     const emailMessage = await storage.getEmailMessageById(emailMessageId);

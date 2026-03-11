@@ -2,7 +2,7 @@ import { db } from "./db";
 import { eq, desc, and, ilike, or, count } from "drizzle-orm";
 import {
   companies, users, inboxItems, orderDrafts, transportOrders, orderEvents,
-  emailMessages, emailOrders, emailOrderItems,
+  emailMessages, emailOrders, emailOrderItems, orderAttachments,
   type Company, type InsertCompany,
   type User, type InsertUser,
   type InboxItem, type InsertInboxItem,
@@ -12,6 +12,7 @@ import {
   type EmailMessage, type InsertEmailMessage,
   type EmailOrder, type InsertEmailOrder,
   type EmailOrderItem, type InsertEmailOrderItem,
+  type OrderAttachment, type InsertOrderAttachment,
 } from "@shared/schema";
 import { sql } from "drizzle-orm";
 import crypto from "crypto";
@@ -67,6 +68,12 @@ export interface IStorage {
   createEmailOrder(data: InsertEmailOrder): Promise<EmailOrder>;
   createEmailOrderItem(data: InsertEmailOrderItem): Promise<EmailOrderItem>;
   getEmailOrderItems(orderId: string): Promise<EmailOrderItem[]>;
+
+  // Order Attachments
+  createOrderAttachment(data: InsertOrderAttachment): Promise<OrderAttachment>;
+  getAttachmentsByInboxItemId(inboxItemId: string, companyId: string): Promise<OrderAttachment[]>;
+  getAttachmentById(id: string, companyId: string): Promise<OrderAttachment | undefined>;
+  getAttachmentsByTransportOrderId(orderId: string, companyId: string): Promise<OrderAttachment[]>;
 
   // Seed
   seedDemoData(): Promise<void>;
@@ -394,6 +401,57 @@ export class DatabaseStorage implements IStorage {
 
   async getEmailOrderItems(orderId: string) {
     return db.select().from(emailOrderItems).where(eq(emailOrderItems.orderId, orderId));
+  }
+
+  async createOrderAttachment(data: InsertOrderAttachment) {
+    const [attachment] = await db.insert(orderAttachments).values(data).returning();
+    return attachment;
+  }
+
+  async getAttachmentsByInboxItemId(inboxItemId: string, companyId: string) {
+    const inboxItem = await this.getInboxItem(inboxItemId, companyId);
+    if (!inboxItem) return [];
+
+    return db.select({
+      id: orderAttachments.id,
+      inboxItemId: orderAttachments.inboxItemId,
+      filename: orderAttachments.filename,
+      contentType: orderAttachments.contentType,
+      sizeBytes: orderAttachments.sizeBytes,
+      content: orderAttachments.content,
+      rawBase64: orderAttachments.rawBase64,
+      createdAt: orderAttachments.createdAt,
+    }).from(orderAttachments)
+      .where(eq(orderAttachments.inboxItemId, inboxItemId))
+      .orderBy(desc(orderAttachments.createdAt));
+  }
+
+  async getAttachmentById(id: string, companyId: string) {
+    const [attachment] = await db.select().from(orderAttachments)
+      .innerJoin(inboxItems, eq(orderAttachments.inboxItemId, inboxItems.id))
+      .where(and(eq(orderAttachments.id, id), eq(inboxItems.companyId, companyId)));
+    if (!attachment) return undefined;
+    return attachment.order_attachments;
+  }
+
+  async getAttachmentsByTransportOrderId(orderId: string, companyId: string) {
+    const events = await db.select().from(orderEvents)
+      .where(and(
+        eq(orderEvents.entityId, orderId),
+        eq(orderEvents.companyId, companyId),
+        eq(orderEvents.eventType, "ORDER_APPROVED")
+      ));
+
+    if (events.length === 0) return [];
+
+    const payload = events[0].payload as any;
+    const draftId = payload?.draftId;
+    if (!draftId) return [];
+
+    const [draft] = await db.select().from(orderDrafts).where(eq(orderDrafts.id, draftId));
+    if (!draft) return [];
+
+    return this.getAttachmentsByInboxItemId(draft.inboxItemId, companyId);
   }
 
   async seedDemoData() {

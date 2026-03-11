@@ -5,6 +5,7 @@ export interface OrderExtractionInput {
   subject: string;
   fromEmail: string;
   bodyText: string;
+  attachmentTexts?: string[];
 }
 
 const orderItemSchema = z.object({
@@ -65,12 +66,17 @@ SCHÉMA VÝSTUPU (vrať pouze JSON, nic jiného):
 }`;
 
 export async function extractOrderData(input: OrderExtractionInput): Promise<ExtractedOrder> {
+  let attachmentSection = "";
+  if (input.attachmentTexts && input.attachmentTexts.length > 0) {
+    attachmentSection = "\n\nTEXT Z PŘÍLOH:\n" + input.attachmentTexts.map((t, i) => `--- Příloha ${i + 1} ---\n${t}`).join("\n\n");
+  }
+
   const userMessage = `Extrahuj data objednávky z tohoto emailu:
 
 OD: ${input.fromEmail}
 PŘEDMĚT: ${input.subject}
 TĚLO EMAILU:
-${input.bodyText}`;
+${input.bodyText}${attachmentSection}`;
 
   try {
     const response = await ai.models.generateContent({

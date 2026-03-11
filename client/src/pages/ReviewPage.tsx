@@ -13,9 +13,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   CheckCircle, XCircle, RefreshCw, Save, ArrowLeft, AlertTriangle,
-  Loader2, Bot, Mail, Calendar, Package, Truck, DollarSign, FileText, MapPin
+  Loader2, Bot, Mail, Calendar, Package, Truck, DollarSign, FileText, MapPin,
+  Paperclip, Download, Eye
 } from "lucide-react";
-import type { OrderDraft, InboxItem } from "@shared/schema";
+import type { OrderDraft, InboxItem, OrderAttachment } from "@shared/schema";
 import { cn } from "@/lib/utils";
 
 type DraftWithInbox = OrderDraft & { inboxItem?: InboxItem };
@@ -83,6 +84,12 @@ export default function ReviewPage() {
 
   const { data: draft, isLoading } = useQuery<DraftWithInbox>({
     queryKey: ["/api/inbox", inboxItemId, "draft"],
+    enabled: !!inboxItemId,
+  });
+
+  type AttachmentMeta = { id: string; inboxItemId: string; filename: string; contentType: string; sizeBytes: number | null; createdAt: string };
+  const { data: attachments = [] } = useQuery<AttachmentMeta[]>({
+    queryKey: ["/api/inbox", inboxItemId, "attachments"],
     enabled: !!inboxItemId,
   });
 
@@ -302,6 +309,53 @@ export default function ReviewPage() {
                 </pre>
               </div>
             </div>
+
+            {attachments.length > 0 && (
+              <div>
+                <p className="text-xs text-muted-foreground mb-1.5 flex items-center gap-1.5">
+                  <Paperclip className="w-3 h-3" />
+                  Přílohy ({attachments.length})
+                </p>
+                <div className="space-y-1.5">
+                  {attachments.map((att) => (
+                    <div
+                      key={att.id}
+                      className="flex items-center gap-3 bg-input border border-border rounded-lg px-3 py-2"
+                      data-testid={`attachment-${att.id}`}
+                    >
+                      <FileText className="w-4 h-4 text-[#00D4D4] shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-white truncate">{att.filename}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {att.contentType}
+                          {att.sizeBytes ? ` · ${(att.sizeBytes / 1024).toFixed(1)} KB` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <a
+                          href={`/api/attachments/${att.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1.5 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-white"
+                          title="Zobrazit"
+                          data-testid={`button-view-attachment-${att.id}`}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </a>
+                        <a
+                          href={`/api/attachments/${att.id}/download`}
+                          className="p-1.5 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-white"
+                          title="Stáhnout"
+                          data-testid={`button-download-attachment-${att.id}`}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

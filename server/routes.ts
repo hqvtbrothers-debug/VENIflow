@@ -356,7 +356,15 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const order = await storage.getTransportOrder(req.params.id, req.session.companyId!);
       if (!order) return res.status(404).json({ error: "Nenalezeno" });
       const events = await storage.getOrderEvents(req.session.companyId!, order.id);
-      res.json({ ...order, events });
+      const attachments = await storage.getAttachmentsByTransportOrderId(order.id, req.session.companyId!);
+      const attachmentsMeta = attachments.map(a => ({
+        id: a.id,
+        filename: a.filename,
+        contentType: a.contentType,
+        sizeBytes: a.sizeBytes,
+        createdAt: a.createdAt,
+      }));
+      res.json({ ...order, events, attachments: attachmentsMeta });
     } catch (err) {
       res.status(500).json({ error: "Chyba" });
     }
@@ -419,14 +427,69 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // --- ATTACHMENT ROUTES ---
+  app.get("/api/attachments/:id", requireAuth, async (req, res) => {
+    try {
+      const attachment = await storage.getAttachmentById(req.params.id, req.session.companyId!);
+      if (!attachment) return res.status(404).json({ error: "Příloha nenalezena" });
+      if (!attachment.rawBase64) return res.status(404).json({ error: "Data přílohy nejsou dostupná" });
+
+      const buffer = Buffer.from(attachment.rawBase64, "base64");
+      res.setHeader("Content-Type", attachment.contentType);
+      res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(attachment.filename)}"`);
+      res.setHeader("Content-Length", buffer.length.toString());
+      res.send(buffer);
+    } catch (err) {
+      res.status(500).json({ error: "Chyba při stahování přílohy" });
+    }
+  });
+
+  app.get("/api/attachments/:id/download", requireAuth, async (req, res) => {
+    try {
+      const attachment = await storage.getAttachmentById(req.params.id, req.session.companyId!);
+      if (!attachment) return res.status(404).json({ error: "Příloha nenalezena" });
+      if (!attachment.rawBase64) return res.status(404).json({ error: "Data přílohy nejsou dostupná" });
+
+      const buffer = Buffer.from(attachment.rawBase64, "base64");
+      res.setHeader("Content-Type", attachment.contentType);
+      res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(attachment.filename)}"`);
+      res.setHeader("Content-Length", buffer.length.toString());
+      res.send(buffer);
+    } catch (err) {
+      res.status(500).json({ error: "Chyba při stahování přílohy" });
+    }
+  });
+
+  app.get("/api/inbox/:id/attachments", requireAuth, async (req, res) => {
+    try {
+      const attachments = await storage.getAttachmentsByInboxItemId(req.params.id, req.session.companyId!);
+      res.json(attachments.map(a => ({
+        id: a.id,
+        inboxItemId: a.inboxItemId,
+        filename: a.filename,
+        contentType: a.contentType,
+        sizeBytes: a.sizeBytes,
+        createdAt: a.createdAt,
+      })));
+    } catch (err) {
+      res.status(500).json({ error: "Chyba při načítání příloh" });
+    }
+  });
+
   // --- EMAIL INTAKE WEBHOOK ---
+  const webhookAttachmentSchema = z.object({
+    filename: z.string(),
+    contentType: z.string(),
+    content: z.string(),
+  });
+
   const webhookPayloadSchema = z.object({
     from: z.string().optional().default(""),
     to: z.string().min(1, "Missing 'to' field"),
     subject: z.string().optional().default(""),
     text: z.string().optional(),
     html: z.string().optional(),
-    attachments: z.array(z.string()).optional(),
+    attachments: z.array(webhookAttachmentSchema).optional(),
   });
 
   app.post("/api/email-intake/webhook", async (req, res) => {
@@ -456,6 +519,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         rawPayloadRef: null,
       });
 
+      const inboxItem = await storage.createInboxItem({
+        companyId: company.id,
+        fromEmail: from || null,
+        subject: subject || null,
+        bodyText: text || html || "",
+        processingStatus: "new_inbox",
+      });
+
       processEmailWebhook(emailMessage.id, {
         from: from || "",
         to,
@@ -463,7 +534,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         text,
         html,
         attachments,
-      }).catch(err => console.error("Async email processing error:", err));
+      }, inboxItem.id).catch(err => console.error("Async email processing error:", err));
 
       res.status(202).json({ ok: true, emailMessageId: emailMessage.id });
     } catch (err) {

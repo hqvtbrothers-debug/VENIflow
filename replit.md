@@ -71,6 +71,7 @@ API structure follows REST conventions under `/api/`:
 - `GET/POST /api/inbox`, `DELETE /api/inbox/:id`, `POST /api/inbox/:id/parse`
 - `GET /api/drafts`, `GET/PATCH /api/drafts/:id`, `POST /api/drafts/:id/approve`, `POST /api/drafts/:id/reject`
 - `GET /api/orders`, `GET /api/orders/stats`, `POST /api/orders/:id/export`
+- `GET /api/attachments/:id` (view), `GET /api/attachments/:id/download` (download), `GET /api/inbox/:id/attachments` (list)
 - `GET /api/events`
 
 All routes use a `requireAuth` middleware that checks `req.session.userId`.
@@ -90,6 +91,7 @@ Key tables in `shared/schema.ts`:
 | `email_messages` | Incoming emails via webhook (status: processed/ignored/failed, isOrder flag) |
 | `email_orders` | AI-extracted order data from email messages |
 | `email_order_items` | Line items for email orders |
+| `order_attachments` | Email attachment files linked to inbox items (filename, contentType, sizeBytes, extracted text content, rawBase64 for download) |
 | `conversations` / `messages` | Chat feature schema (Replit integration) |
 
 All records include `companyId` for tenant isolation — every query filters by company.
@@ -104,8 +106,9 @@ Companies table includes `emailIntakeToken` (unique) for identifying tenants via
 
 **Email Intake AI Services** (`server/services/`):
 - `emailClassification.ts` — Classifies incoming emails as order/non-order using Gemini
-- `orderExtraction.ts` — Extracts structured order data (order number, customer, items, amounts) from order emails
-- `emailProcessing.ts` — Orchestrates the full pipeline: classification → extraction → storage
+- `orderExtraction.ts` — Extracts structured order data (order number, customer, items, amounts) from order emails, including text extracted from PDF/text attachments
+- `attachmentExtraction.ts` — Extracts text content from email attachments (PDF via pdf-parse, plain text files)
+- `emailProcessing.ts` — Orchestrates webhook email processing: classification, attachment saving, text extraction, and order creation
 
 **Email Intake API Endpoints**:
 - `POST /api/email-intake/webhook` — Public webhook for incoming emails (no auth, identifies tenant by token in `to` address)

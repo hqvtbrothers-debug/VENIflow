@@ -154,6 +154,17 @@ export const emailOrderItems = pgTable("email_order_items", {
   totalPrice: numeric("total_price", { precision: 10, scale: 2 }),
 });
 
+export const orderAttachments = pgTable("order_attachments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  inboxItemId: varchar("inbox_item_id").notNull().references(() => inboxItems.id),
+  filename: text("filename").notNull(),
+  contentType: text("content_type").notNull(),
+  sizeBytes: integer("size_bytes"),
+  content: text("content"),
+  rawBase64: text("raw_base64"),
+  createdAt: timestamp("created_at").notNull().default(sql`now()`),
+});
+
 export const insertCompanySchema = createInsertSchema(companies).omit({ id: true, createdAt: true });
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertInboxItemSchema = createInsertSchema(inboxItems).omit({ id: true, createdAt: true });
@@ -163,6 +174,7 @@ export const insertOrderEventSchema = createInsertSchema(orderEvents).omit({ id:
 export const insertEmailMessageSchema = createInsertSchema(emailMessages).omit({ id: true, createdAt: true });
 export const insertEmailOrderSchema = createInsertSchema(emailOrders).omit({ id: true, createdAt: true });
 export const insertEmailOrderItemSchema = createInsertSchema(emailOrderItems).omit({ id: true });
+export const insertOrderAttachmentSchema = createInsertSchema(orderAttachments).omit({ id: true, createdAt: true });
 
 export type Company = typeof companies.$inferSelect;
 export type InsertCompany = z.infer<typeof insertCompanySchema>;
@@ -182,5 +194,7 @@ export type EmailOrder = typeof emailOrders.$inferSelect;
 export type InsertEmailOrder = z.infer<typeof insertEmailOrderSchema>;
 export type EmailOrderItem = typeof emailOrderItems.$inferSelect;
 export type InsertEmailOrderItem = z.infer<typeof insertEmailOrderItemSchema>;
+export type OrderAttachment = typeof orderAttachments.$inferSelect;
+export type InsertOrderAttachment = z.infer<typeof insertOrderAttachmentSchema>;
 
 export { conversations, messages } from "./models/chat";

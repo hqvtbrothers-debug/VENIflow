@@ -8,13 +8,14 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   ClipboardList, Search, Download, MapPin, Calendar, Package,
-  DollarSign, Truck, FileText, Loader2, Clock
+  DollarSign, Truck, FileText, Loader2, Clock, Paperclip, Eye
 } from "lucide-react";
 import type { TransportOrder, OrderEvent } from "@shared/schema";
 import { formatDistanceToNow, format } from "date-fns";
 import { cs } from "date-fns/locale";
 
-type OrderWithEvents = TransportOrder & { events?: OrderEvent[] };
+type AttachmentMeta = { id: string; filename: string; contentType: string; sizeBytes: number | null; createdAt: string };
+type OrderWithEvents = TransportOrder & { events?: OrderEvent[]; attachments?: AttachmentMeta[] };
 
 function StatCard({ label, value, color }: { label: string; value: number; color: string }) {
   return (
@@ -249,6 +250,54 @@ export default function OrdersPage() {
                       <><Download className="w-4 h-4" /> Exportovat jako JSON</>
                     )}
                   </Button>
+                )}
+
+                {/* Attachments */}
+                {selectedOrder.attachments && selectedOrder.attachments.length > 0 && (
+                  <div>
+                    <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                      <Paperclip className="w-4 h-4 text-muted-foreground" />
+                      Přílohy ({selectedOrder.attachments.length})
+                    </h3>
+                    <div className="space-y-1.5">
+                      {selectedOrder.attachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="flex items-center gap-3 bg-background border border-border rounded-lg px-3 py-2"
+                          data-testid={`attachment-order-${att.id}`}
+                        >
+                          <FileText className="w-4 h-4 text-[#00D4D4] shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-white truncate">{att.filename}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {att.contentType}
+                              {att.sizeBytes ? ` · ${(att.sizeBytes / 1024).toFixed(1)} KB` : ""}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <a
+                              href={`/api/attachments/${att.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-1.5 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-white"
+                              title="Zobrazit"
+                              data-testid={`button-view-order-attachment-${att.id}`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </a>
+                            <a
+                              href={`/api/attachments/${att.id}/download`}
+                              className="p-1.5 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-white"
+                              title="Stáhnout"
+                              data-testid={`button-download-order-attachment-${att.id}`}
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 )}
 
                 {/* Events timeline */}
