@@ -1,0 +1,30 @@
+services:
+  app:
+    build: .
+    image: veniflow-app:latest
+    env_file: .env
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=${PORT:-5000}
+      - NODE_ENV=${NODE_ENV:-production}
+      - AI_INTEGRATIONS_GEMINI_API_KEY=${AI_INTEGRATIONS_GEMINI_API_KEY}
+      - AI_INTEGRATIONS_GEMINI_BASE_URL=${AI_INTEGRATIONS_GEMINI_BASE_URL}
+    depends_on:
+      - db
+
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-veniflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-venipass}
+      POSTGRES_DB: ${POSTGRES_DB:-veniflow}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+
+volumes:
+  db_data:
