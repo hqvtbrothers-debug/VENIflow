@@ -1,5 +1,4 @@
-imporbash commit-migration.sh
-git push origin maint { useState } from "react";
+import { useState } from "react";
 import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";

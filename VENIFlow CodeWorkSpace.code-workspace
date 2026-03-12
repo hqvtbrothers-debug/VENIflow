@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"name": "VENIFlow",
+			"path": "."
+		}
+	],
+	"settings": {
+		"workbench.editor.autoLockGroups": {
+			"dbcode.dataFileViewer": true,
+			"terminalEditor": false
+		}
+	}
+}
